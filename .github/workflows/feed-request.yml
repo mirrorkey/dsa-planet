@@ -6,49 +6,45 @@ on:
 
 permissions: read-all
 
-env:
-    CHAPTER_NAME: requested-addition
-
 jobs:
     include-feed:
-        if: ${{ contains(github.event.issue.labels.*.name, 'addition') }}
+        # Applying this label is the maintainer approval step for a write-capable job.
+        if: ${{ github.event.label.name == 'addition' && github.event.issue.state == 'open' }}
         runs-on: ubuntu-latest
 
         permissions:
             pull-requests: write
             contents: write
-            actions: write
+            issues: write
 
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
             - id: parse-issue
-              uses: issue-ops/parser@v5
+              uses: issue-ops/parser@cb7e2e4e5da701aad0e23e718bc4c91d442ca8ba # v5
               with:
                   body: ${{ github.event.issue.body }}
                   issue-form-template: feed-request.yml
 
-            - uses: ruby/setup-ruby@v1.316.0
+            - uses: ruby/setup-ruby@d45b1a4e94b71acab930e56e79c6aa188764e7f9 # v1.316.0
               with:
                 ruby-version: 4.0
                 bundler-cache: true
 
             - run: bundler install
 
-            - uses: mfinelli/setup-imagemagick@v8
+            - uses: mfinelli/setup-imagemagick@7bcb45380be40873a59cc0d4a457ec9228b6c84c # v8
 
-            - id: add-feed-to-ini
-              run: |
-                escaped_json='${{ steps.parse-issue.outputs.json }}'
-                bundle exec ruby tests/feed_request.rb "$escaped_json"
+            - name: Add feed to planet.ini
+              id: add-feed-to-ini
+              env:
+                  FEED_REQUEST_JSON: ${{ steps.parse-issue.outputs.json }}
+              run: bundle exec ruby tests/feed_request.rb
 
-            - id: simple-chapter-name
-              run: |
-                raw_name='${{ fromJSON(steps.parse-issue.outputs.json).dsa-body }}'
-                sanitized_name=$(echo $raw_name | tr '[:upper:]' '[:lower:]' | tr -dc '[:alnum:]\n\r' | tr ' ' '-')
-                echo "CHAPTER_NAME=$sanitized_name" >> $GITHUB_ENV
-
-            - run: bundle exec ruby tests/feedcheck.rb ${{ env.CHAPTER_NAME }}
+            - name: Check Feed
+              env:
+                  CHAPTER_NAME: ${{ steps.add-feed-to-ini.outputs.chapter_slug }}
+              run: bundle exec ruby tests/feedcheck.rb "$CHAPTER_NAME"
 
             - if: failure()
               run: cat error-summary.md >> $GITHUB_STEP_SUMMARY
@@ -63,9 +59,9 @@ jobs:
                   Unfortunately the feeds did not pass automated checks. Please verify the submitted information.
 
             - if: success()
-              uses: peter-evans/create-pull-request@v8
+              uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8
               with:
-                  branch: "add-${{ env.CHAPTER_NAME }}"
+                  branch: "add-${{ steps.add-feed-to-ini.outputs.chapter_slug }}"
                   title: "Add Feed for ${{ fromJSON(steps.parse-issue.outputs.json).dsa-body }}"
                   body: |
                     DSA Body: ${{ fromJSON(steps.parse-issue.outputs.json).dsa-body }}

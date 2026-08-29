@@ -99,13 +99,20 @@ end
 def download_and_convert_image(options)
   avatar_url = validate_url(options['image'])
   uri = URI(avatar_url)
-  base_filename = "#{AV_DIR}/#{options['dsa-body'].downcase.tr('- ', '')}"
+  base_filename = "#{AV_DIR}/#{chapter_slug(options['dsa-body'])}"
 
   filename = prepare_image(uri, base_filename)
   filename = convert_and_save_other_images(uri, base_filename, filename)
   sanitize_svg(uri, filename)
 
   File.basename(filename)
+end
+
+def chapter_slug(title)
+  slug = title.to_s.downcase.gsub(/[^a-z0-9]/, '')
+  raise OptionParser::InvalidOption, 'chapter name must contain a letter or number' if slug.empty?
+
+  slug
 end
 
 def process_json_argument(options)
@@ -126,11 +133,17 @@ def process_json_argument(options)
 end
 
 def main(json_arg)
-  options = process_json_argument(JSON.parse(json_arg))
+  request = JSON.parse(json_arg)
   ini = IniFile.load(INI_FILE)
-  section_name = options[:title].downcase.tr('- ', '')
+  section_name = chapter_slug(request['dsa-body'])
+  options = process_json_argument(request)
   ini[section_name] = get_content(options[:title], options[:feed], options[:link], options[:avatar], options[:location])
   write_ini(ini, ini['global']['title'])
+  section_name
 end
 
-main(ARGV[0])
+if $PROGRAM_NAME == __FILE__
+  json_arg = ENV.fetch('FEED_REQUEST_JSON') { ARGV.fetch(0) }
+  section_name = main(json_arg)
+  File.open(ENV['GITHUB_OUTPUT'], 'a') { |file| file.puts "chapter_slug=#{section_name}" } if ENV['GITHUB_OUTPUT']
+end

@@ -1,7 +1,6 @@
 name: Add new Feed
 description: Want your DSA site's feed on DSA Planet? Fill this out. 
 title: "[FEED]: "
-labels: ["addition"]
 projects: ["dsa-ntc/dsa-planet"]
 # assignees:
 body:

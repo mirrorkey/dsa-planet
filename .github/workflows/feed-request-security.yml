@@ -1,0 +1,48 @@
+name: Feed Request Security Tests
+
+on:
+  pull_request:
+    paths: &test_paths
+      - .github/ISSUE_TEMPLATE/feed-request.yml
+      - .github/workflows/feed-request-security.yml
+      - .github/workflows/feed-request.yml
+      - Gemfile
+      - Gemfile.lock
+      - tests/feed_request.rb
+      - tests/feed_request_test.rb
+      - tests/feed_request_workflow_test.rb
+    branches: &test_branches
+      - master
+  push:
+    paths: *test_paths
+    branches: *test_branches
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}
+    -${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Ruby
+        uses: ruby/setup-ruby@d45b1a4e94b71acab930e56e79c6aa188764e7f9 # v1.316.0
+        with:
+          ruby-version: 4.0
+          bundler-cache: true
+
+      - name: Test feed request processing
+        run: bundle exec ruby tests/feed_request_test.rb
+
+      - name: Test feed request workflow
+        run: bundle exec ruby tests/feed_request_workflow_test.rb
