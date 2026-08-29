@@ -38,6 +38,9 @@ jobs:
 
             - uses: mfinelli/setup-imagemagick@v8
 
+            - name: Run unit tests
+              run: bundle exec rake test
+
             - name: Add feed to planet.ini
               id: add-feed-to-ini
               # Parser output may contain quotes or shell metacharacters. Keep it out of the script itself.

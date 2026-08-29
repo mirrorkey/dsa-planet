@@ -33,4 +33,12 @@ class FeedRequestWorkflowTest < Minitest::Test
     assert_includes check_step.fetch('run'), 'steps.add-feed-to-ini.outputs.chapter_slug'
     assert_equal 'add-${{ steps.add-feed-to-ini.outputs.chapter_slug }}', pr_step.fetch('with').fetch('branch')
   end
+
+  def test_runs_the_unit_suite_before_processing_the_request
+    test_index = STEPS.index { |candidate| candidate['name'] == 'Run unit tests' }
+    request_index = STEPS.index { |candidate| candidate['name'] == 'Add feed to planet.ini' }
+
+    assert_equal 'bundle exec rake test', STEPS.fetch(test_index).fetch('run')
+    assert_operator test_index, :<, request_index
+  end
 end

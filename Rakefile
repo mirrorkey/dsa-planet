@@ -1,6 +1,13 @@
 # frozen_string_literal: true
 
+require 'rake/testtask'
+
 task default: %w[build]
+
+Rake::TestTask.new(:test) do |test|
+  test.libs << 'tests'
+  test.pattern = 'tests/**/*_test.rb'
+end
 
 desc 'update latest articles from feeds and build the jekyll planet'
 task :build do

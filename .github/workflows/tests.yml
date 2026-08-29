@@ -1,0 +1,41 @@
+name: Ruby Tests
+
+on:
+  pull_request:
+    paths: &test_paths
+      - '**.rb'
+      - .github/workflows/tests.yml
+      - Gemfile
+      - Gemfile.lock
+    branches: &test_branches
+      - master
+  push:
+    paths: *test_paths
+    branches: *test_branches
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}
+    -${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Ruby
+        uses: ruby/setup-ruby@v1.321.0
+        with:
+          ruby-version: 4.0
+          bundler-cache: true
+
+      - name: Run tests
+        run: bundle exec rake test
