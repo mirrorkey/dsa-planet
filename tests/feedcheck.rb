@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'faraday'
 require 'inifile'
 
 require_relative 'feedcheck_checks'
@@ -18,10 +17,6 @@ did_any_fail = false
 error_messages = []
 avatars = ['default.webp']
 
-faraday = Faraday.new(request: { open_timeout: 10 }) do |f|
-  f.adapter :net_http
-end
-
 queue = Queue.new
 planet_srcs.each do |key, section|
   queue.push([key, section]) if ARGV.empty? || ARGV.include?(key)
@@ -33,7 +28,7 @@ workers = (0...4).map do
       key, section = queue.pop
       next unless section.is_a?(Hash) && (key != 'global')
 
-      res, avatar = check_source(key, section, faraday)
+      res, avatar = check_source(key, section)
       avatars << avatar
       puts res.first
       error_messages << res.first if res.last

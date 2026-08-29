@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
-require 'faraday'
 require 'rss'
 require 'uri'
+
+require_relative '../lib/public_http'
 
 class Status
   FAILED = true
@@ -10,44 +11,46 @@ class Status
   PASSED = false
 end
 
-def check_status_and_location(response, url, error_message)
+def check_status_and_location(response, error_message)
   status = response.status.to_i
   location = response.headers['location']
   base_error = "#{error_message}(status code #{status}) "
 
   if status.between?(300, 399) && location
-    uri = URI.parse(location) rescue nil
-    if uri&.host&.end_with?('google.com') && uri&.path == '/sorry/index'
-      return ["#{base_error}(google bot challenge) ", Status::SKIPPED]
-    end
+    return ["#{base_error}(google bot challenge) ", Status::SKIPPED] if google_challenge?(location)
+
     return ["#{base_error}(redirect to '#{location}') ", Status::FAILED]
   end
 
   return ["#{base_error}(access denied) ", Status::FAILED] if status == 403
 
-  return ["#{base_error}", Status::FAILED] unless status == 200
+  return [base_error, Status::FAILED] unless status == 200
 
   ['✓ ', Status::PASSED]
 end
 
-def request_data(connection, url, error_message)
-  connection.get(URI(url))
-rescue Faraday::ConnectionFailed, Faraday::TimeoutError, Faraday::SSLError => e
-  ["#{error_message}#{e.class} when trying to access '#{url}' ", Status::FAILED]
+def google_challenge?(location)
+  uri = URI.parse(location)
+  uri.host&.end_with?('google.com') && uri.path == '/sorry/index'
+rescue URI::InvalidURIError
+  false
 end
 
-def parse_feed(feed, faraday)
+def request_data(url, error_message)
+  PublicHttp.get(url, follow_redirects: false)
+rescue PublicHttp::Error => e
+  ["#{error_message}#{e.message} when trying to access '#{url}' ", Status::FAILED]
+end
+
+def parse_feed(feed)
   error_message = '✗ '
-  response = request_data(faraday, feed, error_message)
+  response = request_data(feed, error_message)
   return response if response.is_a? Array
 
   begin
     parsed_feed = RSS::Parser.parse(response.body, false)
 
-    unless parsed_feed
-      return ["#{error_message}Unparseable feed format", Status::FAILED]
-    end
-
+    return ["#{error_message}Unparseable feed format", Status::FAILED] unless parsed_feed
   rescue RSS::Error => e
     return ["#{error_message}Unusable Feed syntax: #{feed} (#{e.message})", Status::FAILED]
   end
@@ -55,24 +58,24 @@ def parse_feed(feed, faraday)
   ['✓ ', Status::PASSED]
 end
 
-def check_single_url(url, faraday)
+def check_single_url(url)
   error_message = '✗ '
-  res = request_data(faraday, url, error_message)
+  res = request_data(url, error_message)
   return res if res.is_a? Array
 
-  check_status_and_location(res, url, error_message)
+  check_status_and_location(res, error_message)
 end
 
-def check_urls(url_arr, faraday)
-  results = url_arr.map { |url| check_single_url(url, faraday) }
+def check_urls(url_arr)
+  results = url_arr.map { |url| check_single_url(url) }
 
   [results.map(&:first).join, results.any?(&:last)]
 end
 
-def check_avatar(avatar, av_dir, faraday)
+def check_avatar(avatar, av_dir)
   return ['~ ', Status::SKIPPED] unless avatar
 
-  return check_urls([avatar], faraday) if avatar.include? '//'
+  return check_urls([avatar]) if avatar.include? '//'
 
   avatar_path = "#{av_dir}/#{avatar}"
   return ["✗ Avatar not found: #{avatar_path} ", Status::FAILED] unless File.file?(avatar_path)
@@ -86,17 +89,17 @@ def accumulate_results(result, did_fail, new_result)
   did_fail | new_result.last
 end
 
-def check_source(key, section, faraday)
+def check_source(key, section)
   result = [":: #{key} =>  "]
   avatar, link, feed = %w[avatar link feed].map { |k| section[k] if section.key?(k) }
 
-  avatar_result = check_avatar(avatar, AV_DIR, faraday)
+  avatar_result = check_avatar(avatar, AV_DIR)
   did_fail = accumulate_results(result, Status::PASSED, avatar_result)
 
-  url_result = check_urls([link, feed], faraday)
+  url_result = check_urls([link, feed])
   did_fail = accumulate_results(result, did_fail, url_result)
 
-  xml_result = url_result.last ? ['~ ', Status::SKIPPED] : parse_feed(feed, faraday)
+  xml_result = url_result.last ? ['~ ', Status::SKIPPED] : parse_feed(feed)
   did_fail = accumulate_results(result, did_fail, xml_result)
 
   [[result.compact.join, did_fail], avatar]
