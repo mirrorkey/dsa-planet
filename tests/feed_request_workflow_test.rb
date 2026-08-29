@@ -28,7 +28,7 @@ class FeedRequestWorkflowTest < Minitest::Test
 
   def test_uses_the_validated_chapter_slug_for_the_feed_check_and_branch
     check_step = STEPS.find { |candidate| candidate['name'] == 'Check Feed' }
-    pr_step = STEPS.find { |candidate| candidate['uses'] == 'peter-evans/create-pull-request@v8' }
+    pr_step = STEPS.find { |candidate| candidate['uses']&.start_with?('peter-evans/create-pull-request@') }
 
     assert_includes check_step.fetch('run'), 'steps.add-feed-to-ini.outputs.chapter_slug'
     assert_equal 'add-${{ steps.add-feed-to-ini.outputs.chapter_slug }}', pr_step.fetch('with').fetch('branch')

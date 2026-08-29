@@ -4,12 +4,16 @@ on:
     push:
         paths:
             - '**.rb'
+            - .rubocop.yml
+            - .ruby-version
             - .github/workflows/rubocop.yml
             - Gemfile
             - Gemfile.lock
     pull_request:
         paths:
             - '**.rb'
+            - .rubocop.yml
+            - .ruby-version
             - .github/workflows/rubocop.yml
             - Gemfile
             - Gemfile.lock
@@ -26,10 +30,10 @@ jobs:
 
         steps:
             - name: Checkout repository
-              uses: actions/checkout@v7
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
             - name: Install Ruby
-              uses: ruby/setup-ruby@v1.316.0
+              uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
               with:
                 ruby-version: 4.0
                 bundler-cache: true
@@ -45,7 +49,7 @@ jobs:
                 "
 
             - name: Upload Sarif output
-              uses: github/codeql-action/upload-sarif@v4
+              uses: github/codeql-action/upload-sarif@fddeee1a7ece751b577e409a89057319e3172939 # v4
               with:
                   sarif_file: rubocop.sarif
 

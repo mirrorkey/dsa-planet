@@ -6,9 +6,6 @@ on:
 
 permissions: read-all
 
-env:
-    CHAPTER_NAME: requested-addition
-
 jobs:
     include-feed:
         # A maintainer starts this write-capable job by applying the existing addition label.
@@ -21,22 +18,22 @@ jobs:
             issues: write
 
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
             - id: parse-issue
-              uses: issue-ops/parser@v5
+              uses: issue-ops/parser@cb7e2e4e5da701aad0e23e718bc4c91d442ca8ba # v5
               with:
                   body: ${{ github.event.issue.body }}
                   issue-form-template: feed-request.yml
 
-            - uses: ruby/setup-ruby@v1.316.0
+            - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
               with:
                 ruby-version: 4.0
                 bundler-cache: true
 
             - run: bundler install
 
-            - uses: mfinelli/setup-imagemagick@v8
+            - uses: mfinelli/setup-imagemagick@997f7311958c3d68e2125dbbbf804eadb1dc49ae # v8
 
             - name: Run unit tests
               run: bundle exec rake test
@@ -64,7 +61,7 @@ jobs:
                   Unfortunately the feeds did not pass automated checks. Please verify the submitted information.
 
             - if: success()
-              uses: peter-evans/create-pull-request@v8
+              uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8
               with:
                   branch: "add-${{ steps.add-feed-to-ini.outputs.chapter_slug }}"
                   title: "Add Feed for ${{ fromJSON(steps.parse-issue.outputs.json).dsa-body }}"

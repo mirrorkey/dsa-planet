@@ -4,9 +4,12 @@ on:
   pull_request:
     paths: &test_paths
       - '**.rb'
-      - .github/workflows/tests.yml
+      - '.github/workflows/*.yml'
+      - .github/ISSUE_TEMPLATE/feed-request.yml
+      - .ruby-version
       - Gemfile
       - Gemfile.lock
+      - Rakefile
     branches: &test_branches
       - master
   push:
@@ -29,13 +32,16 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install Ruby
-        uses: ruby/setup-ruby@v1.321.0
+        uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
         with:
           ruby-version: 4.0
           bundler-cache: true
+
+      - name: Install ImageMagick
+        uses: mfinelli/setup-imagemagick@997f7311958c3d68e2125dbbbf804eadb1dc49ae # v8
 
       - name: Run tests
         run: bundle exec rake test
