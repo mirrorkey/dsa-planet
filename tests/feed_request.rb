@@ -133,4 +133,5 @@ def main(json_arg)
   write_ini(ini, ini['global']['title'])
 end
 
-main(ARGV[0])
+json_arg = ENV.fetch('FEED_REQUEST_JSON') { ARGV.fetch(0) }
+main(json_arg)
