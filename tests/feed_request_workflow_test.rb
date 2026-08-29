@@ -16,11 +16,21 @@ class FeedRequestWorkflowTest < Minitest::Test
     refute_includes step.fetch('run'), '${{'
   end
 
-  def test_chapter_name_is_not_interpolated_into_the_shell_script
-    step = STEPS.find { |candidate| candidate['name'] == 'Set branch name' }
+  def test_uses_an_explicit_approval_label_and_minimum_write_permissions
+    job = WORKFLOW.fetch('jobs').fetch('include-feed')
+    permissions = job.fetch('permissions')
 
-    assert_equal '${{ fromJSON(steps.parse-issue.outputs.json).dsa-body }}',
-                 step.fetch('env').fetch('REQUESTED_CHAPTER_NAME')
-    refute_includes step.fetch('run'), '${{'
+    assert_includes job.fetch('if'), "github.event.label.name == 'addition'"
+    assert_includes job.fetch('if'), "github.event.issue.state == 'open'"
+    assert_equal({ 'pull-requests' => 'write', 'contents' => 'write', 'issues' => 'write' }, permissions)
+    refute permissions.key?('actions')
+  end
+
+  def test_uses_the_validated_chapter_slug_for_the_feed_check_and_branch
+    check_step = STEPS.find { |candidate| candidate['name'] == 'Check Feed' }
+    pr_step = STEPS.find { |candidate| candidate['uses'] == 'peter-evans/create-pull-request@v8' }
+
+    assert_includes check_step.fetch('run'), 'steps.add-feed-to-ini.outputs.chapter_slug'
+    assert_equal 'add-${{ steps.add-feed-to-ini.outputs.chapter_slug }}', pr_step.fetch('with').fetch('branch')
   end
 end

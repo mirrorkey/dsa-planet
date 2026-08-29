@@ -11,13 +11,14 @@ env:
 
 jobs:
     include-feed:
-        if: ${{ contains(github.event.issue.labels.*.name, 'addition') }}
+        # A maintainer starts this write-capable job by applying the existing addition label.
+        if: ${{ github.event.label.name == 'addition' && github.event.issue.state == 'open' }}
         runs-on: ubuntu-latest
 
         permissions:
             pull-requests: write
             contents: write
-            actions: write
+            issues: write
 
         steps:
             - uses: actions/checkout@v7
@@ -44,18 +45,8 @@ jobs:
                 FEED_REQUEST_JSON: ${{ steps.parse-issue.outputs.json }}
               run: bundle exec ruby tests/feed_request.rb
 
-            - name: Set branch name
-              id: simple-chapter-name
-              # The script reads the submitted name as data, then strips everything except letters and numbers.
-              env:
-                REQUESTED_CHAPTER_NAME: ${{ fromJSON(steps.parse-issue.outputs.json).dsa-body }}
-              run: |
-                sanitized_name=$(printf '%s' "$REQUESTED_CHAPTER_NAME" | tr '[:upper:]' '[:lower:]' | tr -dc '[:alnum:]')
-                test -n "$sanitized_name"
-                echo "CHAPTER_NAME=$sanitized_name" >> "$GITHUB_ENV"
-
             - name: Check Feed
-              run: bundle exec ruby tests/feedcheck.rb "$CHAPTER_NAME"
+              run: bundle exec ruby tests/feedcheck.rb "${{ steps.add-feed-to-ini.outputs.chapter_slug }}"
 
             - if: failure()
               run: cat error-summary.md >> $GITHUB_STEP_SUMMARY
@@ -72,7 +63,7 @@ jobs:
             - if: success()
               uses: peter-evans/create-pull-request@v8
               with:
-                  branch: "add-${{ env.CHAPTER_NAME }}"
+                  branch: "add-${{ steps.add-feed-to-ini.outputs.chapter_slug }}"
                   title: "Add Feed for ${{ fromJSON(steps.parse-issue.outputs.json).dsa-body }}"
                   body: |
                     DSA Body: ${{ fromJSON(steps.parse-issue.outputs.json).dsa-body }}
