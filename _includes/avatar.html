@@ -1,7 +1,5 @@
 <img height="{{include.height}}"
      width="{{include.width}}"
      class="{{include.class}}"
-     {% if post.author and post.avatar %}
-     alt="{{locale.alt_text_prefix}} {{post.author}}"
-     {% endif %}
-     src="{% if post.avatar contains '://' %}{% elsif post.avatar %}{{ site.baseurl }}/hackergotchi/{% else %}{{ site.baseurl }}/hackergotchi/default.png{% endif %}{{ post.avatar }}"/>
+     alt="{{ locale.alt_text_prefix | escape }} {% if post.author %}{{ post.author | escape }}{% else %}DSA Planet{% endif %}"
+     src="{% if post.avatar contains '://' %}{% elsif post.avatar %}{{ site.baseurl }}/hackergotchi/{% else %}{{ site.baseurl }}/hackergotchi/default.webp{% endif %}{{ post.avatar | escape }}"/>

@@ -111,6 +111,7 @@ module FeedHtmlSanitizer
 
     # Resolve relative URLs against the feed site before checking the scheme.
     uri = absolute_uri(value, base_url)
+    return unless uri
     return unless allowed_url?(uri, href)
 
     uri.to_s
@@ -120,7 +121,10 @@ module FeedHtmlSanitizer
 
   def absolute_uri(value, base_url)
     uri = URI.parse(value)
-    uri.scheme ? uri : URI.join(base_url, value)
+    return uri if uri.scheme
+    return unless base_url
+
+    URI.join(base_url, value)
   end
 
   def allowed_url?(uri, href)

@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
 require 'pluto/models'
-require 'uri'
-
 require_relative '../lib/feed_html_sanitizer'
+require_relative '../lib/feed_metadata'
 
 puts 'db settings:'
 @db_config = {
@@ -36,24 +35,7 @@ def fix_html_content(content, item)
 end
 
 def generate_frontmatter(data)
-  max_key_length = data.keys.map(&:length).max
-
-  data.reduce('') do |frontmatter, (key, value)|
-    spaces = ' ' * (max_key_length + 1 - key.length) unless value.is_a?(Array)
-    output = case value
-             when Array
-               "\n  - \"#{value.join("\"\n  - \"")}\""
-             when String
-               "\"#{value}\""
-             else
-               value
-             end
-    frontmatter + "#{key}:#{spaces}#{output}\n"
-  end
-end
-
-def sanitize_orignal_link(data)
-  data['original_link'] = URI.join(data['link'], data['original_link']).to_s unless data['original_link'].include?('//')
+  FeedMetadata.front_matter(data).delete_prefix("---\n")
 end
 
 def populate_author_contacts(data, item)
@@ -69,20 +51,21 @@ end
 
 # rubocop:disable Metrics/AbcSize
 def collect_data(item)
+  link = FeedMetadata.http_url(item.feed.link)
+
   data = {
-    'title' => item.title.empty? ? nil : item.title.gsub('"', '\"'),
+    'title' => item.title.empty? ? nil : item.title,
     'created_at' => item.published,
     'updated_at' => item.updated,
     'guid' => item.guid.empty? ? nil : item.guid,
     'author' => item.feed.title.empty? ? nil : item.feed.title,
-    'avatar' => item.feed.avatar,
-    'link' => item.feed.link.empty? ? nil : item.feed.link,
-    'rss' => item.feed.feed.empty? ? nil : item.feed.feed,
+    'avatar' => FeedMetadata.avatar(item.feed.avatar),
+    'link' => link,
+    'rss' => FeedMetadata.http_url(item.feed.feed),
     'tags' => [item.feed.location || 'en'],
-    'original_link' => item.url
+    'original_link' => FeedMetadata.http_url(item.url, base_url: link)
   }
   populate_author_contacts(data, item)
-  sanitize_orignal_link(data)
 
   data
 end

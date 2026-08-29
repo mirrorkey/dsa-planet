@@ -11,8 +11,8 @@
                 <div class="col card-header d-flex justify-content-between pl-1 pl-md-3 border-0">
                     <div>
                         {% capture post_author %}
-                        <a aria-label="Click to open the rss feed" href="{{ post.rss }}">
-                            {{ post.author }}
+                        <a aria-label="Click to open the rss feed" href="{{ post.rss | escape }}">
+                            {{ post.author | escape }}
                             {% include icons/feed.svg %}
                         </a>
                         {% endcapture %}
@@ -37,7 +37,7 @@
             </div>
             <div class="card-body">
                 <h2>
-                    <a href="{{ post.original_link }}">{{ post.title }}</a>
+                    <a href="{{ post.original_link | escape }}">{{ post.title | escape }}</a>
                 </h2>
                 <div class="roller">
                     <script type="text/javascript" src="/assets/js/toggle_show.js"></script>
@@ -46,7 +46,7 @@
                         {{ post.content }}
                     </div>
                     {% if post.content contains ' […]' %}
-                    <a href="{{ post.original_link }}" target="_blank">
+                    <a href="{{ post.original_link | escape }}" target="_blank">
                     <button class="roller-button btn btn-primary mt-3"
                             id="viewfull_{{ post.guid | slugify }}">
                         {{ locale.viewfull }}
