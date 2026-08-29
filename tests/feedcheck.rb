@@ -24,29 +24,37 @@ end
 
 workers = (0...4).map do
   Thread.new do
-    until queue.empty?
-      key, section = queue.pop
+    loop do
+      begin
+        key, section = queue.pop(true)
+      rescue ThreadError
+        break
+      end
       next unless section.is_a?(Hash) && (key != 'global')
 
       res, avatar = check_source(key, section)
       avatars << avatar
       puts res.first
-      error_messages << res.first if res.last
-      did_any_fail ||= res.last
+      error_messages << res.first if Status.failed?(res.last)
+      did_any_fail ||= Status.failed?(res.last)
     end
   end
 end
 workers.each(&:join)
 
 unused_files_result = check_unused_files(AV_DIR, avatars) if ARGV.empty? || ARGV[0].nil? || !ARGV[0]
-puts "::warning::#{unused_files_result.first}" unless unused_files_result.nil? || !unused_files_result.last
+unless unused_files_result.nil? || !Status.failed?(unused_files_result.last)
+  puts "::warning::#{unused_files_result.first}"
+end
 
 if did_any_fail
   puts 'Feed Errors Summary => (avatar) (link) (feed) (xml)'
   error_messages.each do |message|
     puts "::error#{message}"
   end
-  error_messages << unused_files_result.first unless unused_files_result.nil? || !unused_files_result.last
+  unless unused_files_result.nil? || !Status.failed?(unused_files_result.last)
+    error_messages << unused_files_result.first
+  end
   create_job_summary(error_messages)
   abort
 end

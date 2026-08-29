@@ -5,10 +5,24 @@ require 'uri'
 
 require_relative '../lib/public_http'
 
-class Status
-  FAILED = true
-  SKIPPED = false
-  PASSED = false
+# Represents the three possible outcomes of an individual feed check.
+module Status
+  FAILED = :failed
+  SKIPPED = :skipped
+  PASSED = :passed
+
+  module_function
+
+  def combine(*statuses)
+    return FAILED if statuses.include?(FAILED)
+    return SKIPPED if statuses.include?(SKIPPED)
+
+    PASSED
+  end
+
+  def failed?(status)
+    status == FAILED
+  end
 end
 
 def check_status_and_location(response, error_message)
@@ -66,10 +80,10 @@ def check_single_url(url)
   check_status_and_location(res, error_message)
 end
 
-def check_urls(url_arr)
-  results = url_arr.map { |url| check_single_url(url) }
+def check_urls(url_arr, checker: method(:check_single_url))
+  results = url_arr.map { |url| checker.call(url) }
 
-  [results.map(&:first).join, results.any?(&:last)]
+  [results.map(&:first).join, Status.combine(*results.map(&:last))]
 end
 
 def check_avatar(avatar, av_dir)
@@ -83,10 +97,19 @@ def check_avatar(avatar, av_dir)
   ['✓ ', Status::PASSED]
 end
 
-def accumulate_results(result, did_fail, new_result)
+def accumulate_results(result, status, new_result)
   result << new_result.first
 
-  did_fail | new_result.last
+  Status.combine(status, new_result.last)
+end
+
+def check_link_and_feed(link, feed)
+  link_result = check_single_url(link)
+  feed_result = check_single_url(feed)
+  message = link_result.first + feed_result.first
+  status = Status.combine(link_result.last, feed_result.last)
+
+  [[message, status], feed_result.last]
 end
 
 def check_source(key, section)
@@ -94,15 +117,15 @@ def check_source(key, section)
   avatar, link, feed = %w[avatar link feed].map { |k| section[k] if section.key?(k) }
 
   avatar_result = check_avatar(avatar, AV_DIR)
-  did_fail = accumulate_results(result, Status::PASSED, avatar_result)
+  status = accumulate_results(result, Status::PASSED, avatar_result)
 
-  url_result = check_urls([link, feed])
-  did_fail = accumulate_results(result, did_fail, url_result)
+  url_result, feed_status = check_link_and_feed(link, feed)
+  status = accumulate_results(result, status, url_result)
 
-  xml_result = url_result.last ? ['~ ', Status::SKIPPED] : parse_feed(feed)
-  did_fail = accumulate_results(result, did_fail, xml_result)
+  xml_result = feed_status == Status::PASSED ? parse_feed(feed) : ['~ ', Status::SKIPPED]
+  status = accumulate_results(result, status, xml_result)
 
-  [[result.compact.join, did_fail], avatar]
+  [[result.compact.join, status], avatar]
 end
 
 def check_unused_files(av_dir, avatars)
