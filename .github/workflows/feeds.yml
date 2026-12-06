@@ -9,6 +9,7 @@ on:
       - hackergotchi/*
       - planet.ini
       - bin/feed_check*.rb
+      - tests/test_feed_check_changes.rb
     branches: &trigger_branches
       - master
   push:
@@ -23,21 +24,44 @@ permissions: read-all
 concurrency:
   group: >-
     ${{ github.workflow }}
-    -${{ github.event.pull_request.number || github.ref }}
+    -${{ github.event_name }}
+    -${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   feed-test:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      - uses: ruby/setup-ruby@v1.327.0
+      - &setup-ruby
+        uses: ruby/setup-ruby@v1.327.0
         with:
           ruby-version: 4.0
           bundler-cache: true
 
+      - run: bundle exec ruby tests/test_feed_check_changes.rb
+
+      - name: Validate new and changed feeds
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bundle exec ruby bin/feed_check_changes.rb "$BASE_SHA"
+
+      - &publish-summary
+        if: failure() && hashFiles('error-summary.md') != ''
+        run: cat error-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+  feed-audit:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - *setup-ruby
+
       - run: bundle exec ruby bin/feed_check.rb
 
-      - if: failure()
-        run: cat error-summary.md >> $GITHUB_STEP_SUMMARY
+      - *publish-summary
